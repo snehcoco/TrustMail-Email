@@ -22,16 +22,6 @@ TrustMail is an explainable hybrid ensemble framework for email phishing detecti
 - `results/` - evaluation tables, plots, and statistical test results.
 - `phishing_explanation_kb.json` - phishing explanation knowledge base.
 
-## Notebooks
-
-| Notebook | Purpose |
-| --- | --- |
-| `Enron_preprocess_Decontamination.ipynb` | Clean and prepare Enron data, engineer NLP features, and check for cross-corpus duplicates. |
-| `nlp_model.ipynb` | Build features and train or evaluate classical, embedding-based, and transformer models. |
-| `SVM_Linear_RF_2Model_Enron.ipynb` | Evaluate the linear SVM and random forest models on Enron data. |
-| `SVM_Linear_Kernel_RF_3Model_Enron.ipynb` | Compare linear SVM, kernel SVM, and random forest results on Enron data. |
-| `Kernel_SVM_AVN_Corpus.ipynb` | Compare held-out and cross-validation results for the kernel SVM on the AVN corpus. |
-| `distilbert_enron_zeroshot.ipynb` | Evaluate an AVN-trained DistilBERT model on Enron without retraining. |
 
 ## Running the notebooks
 
