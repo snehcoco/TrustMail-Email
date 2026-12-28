@@ -1,0 +1,630 @@
+{
+  "_meta": {
+    "description": "Knowledge base for SHAP explanation generation.",
+    "version": "2.3",
+    "severity_scale": "Heuristic ordinal scale 1-5 (5=highest risk). Values reflect expert judgment on credential theft / deception severity. Not empirically calibrated; presented as a proposed weighting scheme.",
+    "keyword_matching_note": "Keywords are matched case-insensitively on email body text. Some keywords (e.g. 'act', 'now', 'today', 'important') are intentionally broad to maximise recall. False positives on legitimate emails are expected; the system relies on SHAP feature weights to filter noise. This is a heuristic pseudo-label scheme (weakly supervised); keywords are not human-validated ground truth.",
+    "changelog_2_1": "2.1: Removed feature names (url_like_count, has_attachment) from keyword lists. Removed duplicate 'invoice' from Attachment. Added Fear/Threat Language concept. Moved suspended/locked from Urgency to Fear. Fixed 'bit'+'ly' to 'bit.ly'+'bitly'. Improved vague NLP explanations. Added spam_malicious summary template. Updated confidence_templates low. Documented severity scale.",
+    "changelog_2_2": "2.2: Added token-boundary and phrase-aware SHAP mapping metadata; added explicit concept aliases and negation/context caveats; separated email-body keyword evidence from model-attribution mapping; added numerical-feature handling guidance. Existing concepts, severity values, descriptions and templates retained.",
+    "matching_policy": {
+      "body_keyword_matching": "Use case-insensitive token-boundary or phrase matching on original email body. Do not use unrestricted substring matching.",
+      "shap_feature_matching": "Normalize SHAP n-grams and match against concept aliases/phrases using token or phrase boundaries. A SHAP feature mapping is attribution evidence, not proof that the email contains the concept.",
+      "direction": "Keep positive and negative SHAP contributions separate for the phishing-class output. Confirm the positive class index from model.classes_ before interpreting signs.",
+      "aggregation": "Aggregate absolute SHAP magnitude per concept separately by direction. Do not count a concept as agreed merely because both models map different body keywords to it.",
+      "numerical_features": "Keep numerical NLP-feature contributions in a separate profile unless an explicitly validated mapping is supplied. Do not silently force all numerical features into semantic concepts.",
+      "severity": "Severity is an expert-judgment ordinal descriptor, not a calibrated probability or a default multiplier for Ac.",
+      "ambiguous_single_tokens": [
+        "now",
+        "act",
+        "today",
+        "important",
+        "attention",
+        "support",
+        "service",
+        "team",
+        "admin",
+        "confirm",
+        "update",
+        "file",
+        "document",
+        "security",
+        "kindly",
+        "customer",
+        "user",
+        "urgent",
+        "warning",
+        "alert"
+      ],
+      "ambiguous_singleton_policy": "If a feature matches a concept ONLY via a single-token keyword/alias that appears in ambiguous_single_tokens, and no multi-word phrase or non-ambiguous keyword for that same concept also matched, the SHAP magnitude attributed to that concept is down-weighted by ambiguous_singleton_weight (see below) rather than counted at full strength. This does not delete the match; it is reported as a weak match.",
+      "ambiguous_singleton_weight": 0.5
+    },
+    "changelog_2_3": "2.3: (item 1) Added five new concepts covering categories standard in phishing-indicator taxonomy and industry reporting (APWG/NIST-style categories): Business Email Compromise, Social Engineering / Pretexting, Payment Manipulation, Sender Impersonation, Confidential Information Request. (item 2) Expanded keywords/aliases on the original eight concepts with common linguistic variants. (item 6) Added matching_policy.ambiguous_single_tokens: broad single-word keywords (e.g. 'now', 'act', 'today', 'important', 'support') are down-weighted when they are the ONLY basis for a match (no accompanying phrase or non-ambiguous keyword also matched), instead of contributing full SHAP-attribution weight on their own. LIMITATION (still open, item 13): this expansion is grounded in published phishing-indicator categories, not in manual review of this project's own AVN/Enron email samples. No concept here has been empirically validated against this project's data; treat all severities and keyword lists as proposed, not confirmed."
+  },
+  "concepts": [
+    {
+      "name": "Urgency / Pressure Language",
+      "keywords": [
+        "act",
+        "alert",
+        "asap",
+        "attention",
+        "deadline",
+        "expire",
+        "expires",
+        "expiring",
+        "final notice",
+        "hurry",
+        "immediate",
+        "immediately",
+        "important",
+        "last chance",
+        "now",
+        "promptly",
+        "respond immediately",
+        "suspend",
+        "today",
+        "urgent",
+        "urgently",
+        "warning"
+      ],
+      "description": "Uses urgency or pressure to encourage quick decisions without careful thinking.",
+      "noun_phrase": "urgent language",
+      "aliases": [
+        "account will expire",
+        "act before it's too late",
+        "act now",
+        "as soon as possible",
+        "asap",
+        "deadline",
+        "do not delay",
+        "expires today",
+        "final notice",
+        "immediate action",
+        "immediately",
+        "last chance",
+        "limited time",
+        "respond immediately",
+        "time sensitive",
+        "urgent",
+        "urgently"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Suspicious Links",
+      "keywords": [
+        "bit.ly",
+        "bitly",
+        "click",
+        "goo.gl",
+        "http",
+        "https",
+        "link",
+        "ow.ly",
+        "redirect",
+        "shortlink",
+        "t.co",
+        "tinyurl",
+        "url",
+        "www"
+      ],
+      "description": "Contains or refers to web links that may redirect users to fraudulent websites.",
+      "noun_phrase": "links",
+      "aliases": [
+        "bit.ly",
+        "bitly",
+        "click here",
+        "click the link",
+        "click this link to proceed",
+        "follow this link",
+        "goo.gl link",
+        "http",
+        "https",
+        "redirect link",
+        "shortened link",
+        "shortened url",
+        "tinyurl",
+        "url",
+        "web link",
+        "website link",
+        "www"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Credential Request",
+      "keywords": [
+        "2fa",
+        "authenticate",
+        "credential",
+        "credentials",
+        "login",
+        "mfa",
+        "otp",
+        "password",
+        "pin",
+        "reauthenticate",
+        "reset your password",
+        "security",
+        "signin",
+        "two-factor",
+        "username",
+        "verification",
+        "verify"
+      ],
+      "description": "Requests login credentials or account verification.",
+      "noun_phrase": "credential requests",
+      "aliases": [
+        "account verification",
+        "authenticate",
+        "confirm your login",
+        "credentials",
+        "log in",
+        "login",
+        "mfa code",
+        "one time password",
+        "otp",
+        "passcode",
+        "password",
+        "pin",
+        "reauthenticate your account",
+        "reset your password now",
+        "sign in",
+        "signin",
+        "two-factor code",
+        "username",
+        "verify account",
+        "verify your identity"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Financial Incentive",
+      "keywords": [
+        "bank",
+        "billing",
+        "cash",
+        "cashback",
+        "coupon",
+        "gift",
+        "invoice",
+        "lottery",
+        "money",
+        "payment",
+        "prize",
+        "refund",
+        "reward",
+        "transaction",
+        "voucher",
+        "winner"
+      ],
+      "description": "Mentions money, rewards, invoices, or financial transactions.",
+      "noun_phrase": "financial content",
+      "aliases": [
+        "bank account",
+        "bank transfer",
+        "billing",
+        "cash prize",
+        "cashback offer",
+        "claim your prize",
+        "claim your reward",
+        "exclusive reward",
+        "gift card",
+        "invoice",
+        "lottery",
+        "payment",
+        "redeem your voucher",
+        "refund",
+        "reward",
+        "transaction",
+        "winner"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Authority Impersonation",
+      "keywords": [
+        "admin",
+        "administrator",
+        "compliance",
+        "department",
+        "executive office",
+        "finance department",
+        "hr",
+        "it",
+        "legal",
+        "manager",
+        "official",
+        "service",
+        "support",
+        "team"
+      ],
+      "description": "Appears to come from an organization or trusted authority.",
+      "noun_phrase": "trusted organizations",
+      "aliases": [
+        "HR department",
+        "IT department",
+        "account department",
+        "admin team",
+        "administrator",
+        "compliance department",
+        "customer support",
+        "executive office memo",
+        "finance department request",
+        "human resources",
+        "legal department notice",
+        "official team",
+        "security team",
+        "technical support"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Generic Greeting",
+      "keywords": [
+        "confirm",
+        "customer",
+        "dear",
+        "kindly",
+        "sir/madam",
+        "to whom it may concern",
+        "update",
+        "user",
+        "valued"
+      ],
+      "description": "Uses generic greetings instead of addressing the recipient personally.",
+      "noun_phrase": "generic greetings",
+      "aliases": [
+        "dear account holder",
+        "dear customer",
+        "dear sir or madam",
+        "dear user",
+        "hello customer",
+        "kindly confirm",
+        "kindly update",
+        "to whom it may concern",
+        "valued customer",
+        "valued user"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Attachment",
+      "keywords": [
+        "attached",
+        "attachment",
+        "document",
+        "file",
+        "invoice attached",
+        "pdf",
+        "receipt attached",
+        "scan",
+        "zip"
+      ],
+      "description": "Contains or references an attachment.",
+      "noun_phrase": "attachments",
+      "aliases": [
+        "attached document",
+        "attached file",
+        "attachment",
+        "download the file",
+        "enclosed document",
+        "find attached",
+        "invoice is attached",
+        "please open the attached file",
+        "receipt attached",
+        "see attached",
+        "see the attached pdf"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Fear / Threat Language",
+      "keywords": [
+        "blocked",
+        "breach",
+        "compromised",
+        "deactivated",
+        "disabled",
+        "fraud",
+        "hacked",
+        "illegal",
+        "legal action",
+        "locked",
+        "penalty",
+        "restricted",
+        "suspended",
+        "terminated",
+        "unauthorized",
+        "violation"
+      ],
+      "description": "Uses fear or threat of consequences to pressure the recipient into acting.",
+      "noun_phrase": "threatening language",
+      "aliases": [
+        "access restricted",
+        "account blocked",
+        "account compromised",
+        "account disabled",
+        "account hacked",
+        "account locked",
+        "account suspended",
+        "account terminated",
+        "account will be deactivated",
+        "fraud alert",
+        "legal action will be taken",
+        "legal violation",
+        "penalty will apply",
+        "security breach",
+        "unauthorized access"
+      ],
+      "matching_mode": "token_or_phrase_boundary"
+    },
+    {
+      "name": "Business Email Compromise",
+      "keywords": [
+        "wire",
+        "wiretransfer",
+        "vendor",
+        "invoice",
+        "payroll",
+        "ceo",
+        "cfo",
+        "director",
+        "executive",
+        "urgent payment",
+        "beneficiary",
+        "swift",
+        "iban",
+        "routing",
+        "purchase order"
+      ],
+      "description": "Impersonates an executive, vendor or trusted business contact to request an urgent, unusual financial transaction.",
+      "noun_phrase": "business email compromise indicators",
+      "aliases": [
+        "wire transfer",
+        "urgent wire transfer",
+        "change of bank details",
+        "new vendor payment",
+        "ceo request",
+        "executive request",
+        "confidential wire",
+        "payroll change request",
+        "purchase order request",
+        "beneficiary account change"
+      ],
+      "matching_mode": "token_or_phrase_boundary",
+      "severity": 5
+    },
+    {
+      "name": "Social Engineering / Pretexting",
+      "keywords": [
+        "favor",
+        "quick favor",
+        "between us",
+        "confidential",
+        "secret",
+        "trust",
+        "personal request",
+        "colleague",
+        "help me",
+        "busy",
+        "traveling",
+        "meeting",
+        "can't talk"
+      ],
+      "description": "Builds a false pretext of familiarity, urgency or authority to lower the recipient's guard before a request.",
+      "noun_phrase": "social engineering / pretexting language",
+      "aliases": [
+        "quick favor",
+        "need your help",
+        "keep this between us",
+        "i'm in a meeting",
+        "i'm traveling and can't call",
+        "do this discreetly",
+        "don't tell anyone",
+        "trust me on this"
+      ],
+      "matching_mode": "token_or_phrase_boundary",
+      "severity": 4
+    },
+    {
+      "name": "Payment Manipulation",
+      "keywords": [
+        "update",
+        "bank details",
+        "account number",
+        "routing number",
+        "payment method",
+        "reroute",
+        "redirect",
+        "new account",
+        "change payment",
+        "remittance"
+      ],
+      "description": "Requests a change to where a payment is sent, often under the guise of an account or vendor update.",
+      "noun_phrase": "payment-redirection requests",
+      "aliases": [
+        "update your payment details",
+        "update bank account",
+        "new remittance details",
+        "change of banking information",
+        "redirect your payment",
+        "please update our bank details"
+      ],
+      "matching_mode": "token_or_phrase_boundary",
+      "severity": 5
+    },
+    {
+      "name": "Sender Impersonation",
+      "keywords": [
+        "reply-to",
+        "noreply",
+        "display name",
+        "lookalike",
+        "spoofed",
+        "ceo",
+        "it department",
+        "helpdesk",
+        "support team",
+        "no-reply"
+      ],
+      "description": "The message presents itself as coming from a trusted person or department, typically via a spoofed display name or lookalike domain.",
+      "noun_phrase": "sender impersonation",
+      "aliases": [
+        "this is your ceo",
+        "it helpdesk notice",
+        "from the it department",
+        "official notice from support",
+        "automated message from security team"
+      ],
+      "matching_mode": "token_or_phrase_boundary",
+      "severity": 4
+    },
+    {
+      "name": "Confidential Information Request",
+      "keywords": [
+        "ssn",
+        "social security",
+        "tax",
+        "w2",
+        "w-2",
+        "payroll information",
+        "employee records",
+        "date of birth",
+        "personal information",
+        "confidential data",
+        "hr records"
+      ],
+      "description": "Requests sensitive personal or organizational information beyond login credentials, such as tax forms, employee records or identifying details.",
+      "noun_phrase": "confidential information requests",
+      "aliases": [
+        "send your w2",
+        "social security number",
+        "employee payroll records",
+        "confidential hr information",
+        "personal identifying information",
+        "tax form request"
+      ],
+      "matching_mode": "token_or_phrase_boundary",
+      "severity": 5
+    }
+  ],
+  "nlp_feature_explanations": {
+    "word_count": {
+      "increases_risk": "The overall length of this email contributed to a higher phishing score because it resembled patterns commonly seen in phishing emails.",
+      "decreases_risk": "The email length was more similar to legitimate emails, reducing the phishing score."
+    },
+    "avg_word_length": {
+      "increases_risk": "Unusually short or long average word length increased the phishing score. Phishing emails often use very short words for urgency or unusually long technical-sounding words to appear authoritative.",
+      "decreases_risk": "The writing style appeared similar to legitimate emails, reducing the phishing score."
+    },
+    "uppercase_ratio": {
+      "increases_risk": "The use of capital letters increased the phishing score because phishing emails often use capitalization to attract attention.",
+      "decreases_risk": "The capitalization pattern resembled legitimate emails, reducing the phishing score."
+    },
+    "url_like_count": {
+      "increases_risk": "Links or web addresses increased the phishing score because phishing emails frequently direct users to external websites.",
+      "decreases_risk": "Very few suspicious links contributed to the phishing score."
+    },
+    "text_entropy": {
+      "increases_risk": "The writing pattern differed from typical legitimate emails, increasing the phishing score.",
+      "decreases_risk": "The writing pattern appeared similar to normal email communication, reducing the phishing score."
+    },
+    "action_density": {
+      "increases_risk": "Action-oriented language increased the phishing score because phishing emails often encourage immediate action.",
+      "decreases_risk": "The writing style appeared less aggressive than emails typically classified as phishing."
+    },
+    "has_attachment": {
+      "increases_risk": "The attachment increased the phishing score because attachments are commonly used to distribute malicious files.",
+      "decreases_risk": "Attachments did not contribute to the phishing score."
+    },
+    "repeated_char_patterns": {
+      "increases_risk": "Unusual repeated characters increased the phishing score because they are commonly seen in spam or phishing emails.",
+      "decreases_risk": "The writing did not contain unusual repeated-character patterns, reducing the phishing score."
+    },
+    "writing_error_total": {
+      "increases_risk": "The number of spelling and grammar errors increased the phishing score. Phishing emails frequently contain writing errors due to automated generation or non-native authorship.",
+      "decreases_risk": "The writing quality appeared similar to professionally written emails, reducing the phishing score."
+    }
+  },
+  "tfidf_templates": {
+    "increase": "The word '{feature}' increased the phishing score because it is commonly associated with phishing emails.",
+    "decrease": "The word '{feature}' reduced the phishing score because it is more commonly found in legitimate emails."
+  },
+  "impact_labels": {
+    "increase": "Increased phishing risk",
+    "decrease": "Reduced phishing risk"
+  },
+  "confidence_templates": {
+    "high": "Both machine learning models independently identified multiple phishing indicators, making this prediction highly reliable.",
+    "medium": "Most important phishing indicators were identified consistently by both models.",
+    "low": "The models show limited agreement on key indicators, or explanation consistency (Sx) is low. This prediction should be interpreted with caution."
+  },
+  "summary_templates": {
+    "phishing": "This email exhibits several characteristics commonly associated with phishing attacks.",
+    "legitimate": "The email resembles normal legitimate communication and contains very few phishing indicators.",
+    "spam_malicious": "This email exhibits several characteristics commonly associated with spam or malicious email campaigns."
+  },
+  "counterfactual_templates": {
+    "default": "If this email did not contain {items}, it would likely receive a much lower phishing score.",
+    "legitimate": "If additional suspicious indicators such as {items} were present, the email would likely be classified as phishing."
+  },
+  "risk_messages": {
+    "VERY HIGH": "Immediate caution is recommended. The email contains strong phishing characteristics.",
+    "HIGH": "The email appears highly suspicious and should be treated carefully.",
+    "MEDIUM": "Some phishing indicators were detected. Verify before taking any action.",
+    "LOW": "Very few phishing indicators were detected."
+  },
+  "analyst_labels": {
+    "svm": "Linear SVM",
+    "rf": "Random Forest",
+    "trust": "Explanation Trust Score",
+    "common": "Common Concepts",
+    "svm_only": "SVM-only Concepts",
+    "rf_only": "RF-only Concepts"
+  },
+  "severity": {
+    "credential request": 5,
+    "suspicious links": 5,
+    "urgency / pressure language": 4,
+    "authority impersonation": 4,
+    "attachment": 3,
+    "generic greeting": 2,
+    "financial incentive": 3,
+    "fear / threat language": 4,
+    "business email compromise": 5,
+    "social engineering / pretexting": 4,
+    "payment manipulation": 5,
+    "sender impersonation": 4,
+    "confidential information request": 5
+  },
+  "concept_phrases": {
+    "Credential Request": "a request to verify or re-enter account credentials",
+    "Suspicious Links": "multiple embedded links",
+    "Urgency / Pressure Language": "urgent language encouraging immediate action",
+    "Authority Impersonation": "impersonation of a trusted organization",
+    "Financial Incentive": "financial or reward-related content",
+    "Generic Greeting": "a generic greeting",
+    "Attachment": "an unexpected attachment",
+    "Fear / Threat Language": "threatening language implying account suspension or security breach",
+    "Business Email Compromise": "Impersonates an executive, vendor or trusted business contact to request an urgent, unusual financial transaction.",
+    "Social Engineering / Pretexting": "Builds a false pretext of familiarity, urgency or authority to lower the recipient's guard before a request.",
+    "Payment Manipulation": "Requests a change to where a payment is sent, often under the guise of an account or vendor update.",
+    "Sender Impersonation": "The message presents itself as coming from a trusted person or department, typically via a spoofed display name or lookalike domain.",
+    "Confidential Information Request": "Requests sensitive personal or organizational information beyond login credentials, such as tax forms, employee records or identifying details."
+  },
+  "nlp_feature_mapping_policy": {
+    "separate_profile_features": [
+      "word_count",
+      "avg_word_length",
+      "uppercase_ratio",
+      "url_like_count",
+      "text_entropy",
+      "action_density",
+      "has_attachment",
+      "repeated_char_patterns",
+      "writing_error_total"
+    ],
+    "rule": "These features explain model behaviour but are not automatically semantic phishing concepts. Report their SHAP contributions separately and only introduce concept mappings after empirical validation."
+  }
+}
