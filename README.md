@@ -15,13 +15,11 @@ TrustMail is an explainable hybrid ensemble framework for email phishing detecti
 - **Key Limitations & Findings:** A 40.0% out-of-vocabulary ratio between AVN and Enron contributes to a cross-dataset performance drop; results reflect evaluation on a broader spam/malicious email corpus (including unsolicited bulk email) rather than a strictly phishing-only test.
 ## Repository contents
 
-- `Notebooks/` - data preparation, model training, and evaluation notebooks.
+- `Notebooks/` - data preparation, model training, knowledge base files and evaluation notebooks.
 - `datasets/` - the source Enron and AVN CSV files.
 - `preprocessed_dataset/` - cleaned datasets and engineered NLP features.
 - `nlp_features/` - saved feature names, scalers, and vectorization artifacts.
 - `results/` - evaluation tables, plots, and statistical test results.
-- `phishing_explanation_kb.json` - phishing explanation knowledge base.
-
 
 ## Running the notebooks
 
